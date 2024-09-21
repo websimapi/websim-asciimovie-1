@@ -1,0 +1,476 @@
+<html><head><base href="https://websim.creation.engine/">
+  <title>ASCII Art Movie Generator</title>
+  <style>
+    body {
+      font-family: 'Courier New', monospace;
+      background-color: #1a1a1a;
+      color: #33ff33;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    #movie-container {
+      white-space: pre;
+      font-size: 12px;
+      line-height: 12px;
+      background-color: #000;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(51, 255, 51, 0.5);
+      margin-bottom: 20px;
+      min-height: 300px;
+      min-width: 300px;
+      overflow-y: auto;
+      max-height: 60vh;
+    }
+    .frame {
+      margin-bottom: 10px;
+      opacity: 1;
+      transition: opacity 0.3s ease;
+      position: relative;
+    }
+    .frame-buttons {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: none;
+    }
+    .frame:hover .frame-buttons {
+      display: block;
+    }
+    button, input, select, textarea {
+      margin-top: 10px;
+      padding: 8px 16px;
+      font-size: 14px;
+      background-color: #33ff33;
+      color: #000;
+      border: none;
+      border-radius: 5px;
+      transition: all 0.3s ease;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) {
+      background-color: #00cc00;
+    }
+    button:disabled {
+      background-color: #666;
+      color: #333;
+      cursor: not-allowed;
+    }
+    input, select, textarea {
+      background-color: #000;
+      color: #33ff33;
+      border: 1px solid #33ff33;
+    }
+    #cooldown {
+      margin-top: 10px;
+      font-size: 14px;
+    }
+    #controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 60px;
+      height: 34px;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #ccc;
+      transition: .4s;
+      border-radius: 34px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 26px;
+      width: 26px;
+      left: 4px;
+      bottom: 4px;
+      background-color: white;
+      transition: .4s;
+      border-radius: 50%;
+    }
+    input:checked + .slider {
+      background-color: #33ff33;
+    }
+    input:checked + .slider:before {
+      transform: translateX(26px);
+    }
+    #autoGenerateLabel {
+      margin-left: 10px;
+      color: #33ff33;
+    }
+    #savedMovies {
+      margin-top: 20px;
+    }
+    #editModal {
+      display: none;
+      position: fixed;
+      z-index: 1;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      background-color: rgba(0,0,0,0.4);
+    }
+    .modal-content {
+      background-color: #1a1a1a;
+      margin: 15% auto;
+      padding: 20px;
+      border: 1px solid #33ff33;
+      width: 80%;
+      max-width: 600px;
+    }
+    .close {
+      color: #33ff33;
+      float: right;
+      font-size: 28px;
+      font-weight: bold;
+    }
+    .close:hover,
+    .close:focus {
+      color: #00cc00;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    #editPrompt {
+      width: 100%;
+      height: 100px;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h1>ASCII Art Movie Generator</h1>
+  <div id="movie-container"></div>
+  <div id="controls">
+    <input id="themeInput" type="text" placeholder="Enter movie theme">
+    <button id="startBtn" onclick="startMovie()">Start Movie</button>
+    <button id="generateBtn" onclick="generateFrame()" disabled>Generate Frame</button>
+    <button id="playBtn" onclick="playMovie()" disabled>Play Movie</button>
+    <label class="switch">
+      <input type="checkbox" id="autoGenerateToggle">
+      <span class="slider"></span>
+    </label>
+    <span id="autoGenerateLabel">Auto Generate</span>
+    <button id="saveBtn" onclick="saveMovie()" disabled>Save Movie</button>
+  </div>
+  <div id="savedMovies">
+    <select id="savedMovieSelect"></select>
+    <button id="loadBtn" onclick="loadMovie()">Load Movie</button>
+  </div>
+  <div id="cooldown"></div>
+
+  <div id="editModal">
+    <div class="modal-content">
+      <span class="close">&times;</span>
+      <h2>Edit Frame</h2>
+      <textarea id="editPrompt" placeholder="Enter your edit instructions"></textarea>
+      <button onclick="submitEdit()">Submit Edit</button>
+    </div>
+  </div>
+
+  <script>
+    const cooldownTime = 16; // seconds
+    let lastClickTime = 0;
+    const themeInput = document.getElementById('themeInput');
+    const startBtn = document.getElementById('startBtn');
+    const generateBtn = document.getElementById('generateBtn');
+    const playBtn = document.getElementById('playBtn');
+    const cooldownDisplay = document.getElementById('cooldown');
+    const movieContainer = document.getElementById('movie-container');
+    const autoGenerateToggle = document.getElementById('autoGenerateToggle');
+    const saveBtn = document.getElementById('saveBtn');
+    const savedMovieSelect = document.getElementById('savedMovieSelect');
+    const editModal = document.getElementById('editModal');
+    const closeModal = document.getElementsByClassName('close')[0];
+    const editPrompt = document.getElementById('editPrompt');
+    let frames = [];
+    let isPlaying = false;
+    let movieTheme = '';
+    let autoGenerateInterval;
+    let currentEditIndex = -1;
+
+    function startMovie() {
+      movieTheme = themeInput.value.trim();
+      if (movieTheme) {
+        themeInput.disabled = true;
+        startBtn.disabled = true;
+        generateBtn.disabled = false;
+        autoGenerateToggle.disabled = false;
+        saveBtn.disabled = false;
+        movieContainer.innerHTML = '';
+        frames = [];
+        generateFrame();
+      } else {
+        alert('Please enter a movie theme');
+      }
+    }
+
+    async function generateFrame() {
+      const now = Date.now();
+      if (now - lastClickTime < cooldownTime * 1000) {
+        return;
+      }
+
+      lastClickTime = now;
+      generateBtn.disabled = true;
+      updateCooldownDisplay();
+
+      try {
+        const response = await fetch('/api/next-frame', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            theme: movieTheme,
+            previousFrame: frames.length > 0 ? frames[frames.length - 1] : null,
+            instructions: "Create detailed ASCII art with subtle changes between each frame to make a good ASCII art movie. Ensure the art style is consistent and the animation is smooth."
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error('API request failed');
+        }
+
+        const data = await response.json();
+        const newFrame = data.frame;
+
+        frames.push(newFrame);
+        addFrameToContainer(newFrame, frames.length - 1);
+        
+        if (frames.length > 1) {
+          playBtn.disabled = false;
+        }
+      } catch (error) {
+        console.error('Error generating frame:', error);
+        alert('Failed to generate frame. Please try again.');
+      }
+    }
+
+    function addFrameToContainer(frame, index) {
+      const frameElement = document.createElement('pre');
+      frameElement.className = 'frame';
+      frameElement.textContent = frame;
+      
+      const buttonsDiv = document.createElement('div');
+      buttonsDiv.className = 'frame-buttons';
+      const editButton = document.createElement('button');
+      editButton.textContent = 'Edit';
+      editButton.onclick = () => openEditModal(index);
+      buttonsDiv.appendChild(editButton);
+      
+      frameElement.appendChild(buttonsDiv);
+      movieContainer.appendChild(frameElement);
+    }
+
+    function updateCooldownDisplay() {
+      const updateInterval = setInterval(() => {
+        const now = Date.now();
+        const timeLeft = Math.max(0, cooldownTime - Math.floor((now - lastClickTime) / 1000));
+        
+        if (timeLeft > 0) {
+          cooldownDisplay.textContent = `Cooldown: ${timeLeft}s`;
+        } else {
+          cooldownDisplay.textContent = '';
+          generateBtn.disabled = false;
+          clearInterval(updateInterval);
+          if (autoGenerateToggle.checked) {
+            generateFrame();
+          }
+        }
+      }, 1000);
+    }
+
+    function playMovie() {
+      if (isPlaying) return;
+      isPlaying = true;
+      generateBtn.disabled = true;
+      playBtn.disabled = true;
+      autoGenerateToggle.disabled = true;
+      saveBtn.disabled = true;
+
+      const frameElements = document.querySelectorAll('.frame');
+      frameElements.forEach(el => el.style.opacity = '0');
+
+      let currentFrame = 0;
+      const playInterval = setInterval(() => {
+        if (currentFrame >= frames.length) {
+          clearInterval(playInterval);
+          decollapse();
+          return;
+        }
+
+        movieContainer.innerHTML = `<pre class="frame">${frames[currentFrame]}</pre>`;
+        currentFrame++;
+      }, 125); // Change frame every 125ms (8 frames per second)
+    }
+
+    function decollapse() {
+      movieContainer.innerHTML = '';
+      frames.forEach((frame, index) => {
+        addFrameToContainer(frame, index);
+      });
+
+      const frameElements = document.querySelectorAll('.frame');
+      frameElements.forEach((el, index) => {
+        el.style.opacity = '0';
+        setTimeout(() => {
+          el.style.opacity = '1';
+        }, index * 100);
+      });
+
+      setTimeout(() => {
+        isPlaying = false;
+        generateBtn.disabled = false;
+        playBtn.disabled = false;
+        autoGenerateToggle.disabled = false;
+        saveBtn.disabled = false;
+      }, frameElements.length * 100);
+    }
+
+    autoGenerateToggle.addEventListener('change', function() {
+      if (this.checked) {
+        if (!generateBtn.disabled) {
+          generateFrame();
+        }
+      }
+    });
+
+    function saveMovie() {
+      const movieName = prompt("Enter a name for this movie:");
+      if (movieName) {
+        const movie = {
+          name: movieName,
+          theme: movieTheme,
+          frames: frames
+        };
+        let savedMovies = JSON.parse(localStorage.getItem('savedMovies')) || [];
+        savedMovies.push(movie);
+        localStorage.setItem('savedMovies', JSON.stringify(savedMovies));
+        updateSavedMoviesList();
+      }
+    }
+
+    function loadMovie() {
+      const selectedMovie = savedMovieSelect.value;
+      if (selectedMovie) {
+        const savedMovies = JSON.parse(localStorage.getItem('savedMovies')) || [];
+        const movie = savedMovies.find(m => m.name === selectedMovie);
+        if (movie) {
+          movieTheme = movie.theme;
+          frames = movie.frames;
+          themeInput.value = movieTheme;
+          themeInput.disabled = true;
+          startBtn.disabled = true;
+          generateBtn.disabled = false;
+          autoGenerateToggle.disabled = false;
+          playBtn.disabled = false;
+          saveBtn.disabled = false;
+          movieContainer.innerHTML = '';
+          frames.forEach((frame, index) => {
+            addFrameToContainer(frame, index);
+          });
+        }
+      }
+    }
+
+    function updateSavedMoviesList() {
+      const savedMovies = JSON.parse(localStorage.getItem('savedMovies')) || [];
+      savedMovieSelect.innerHTML = '';
+      savedMovies.forEach(movie => {
+        const option = document.createElement('option');
+        option.value = movie.name;
+        option.textContent = movie.name;
+        savedMovieSelect.appendChild(option);
+      });
+    }
+
+    function openEditModal(index) {
+      currentEditIndex = index;
+      editModal.style.display = 'block';
+      editPrompt.value = '';
+    }
+
+    closeModal.onclick = function() {
+      editModal.style.display = 'none';
+    }
+
+    window.onclick = function(event) {
+      if (event.target == editModal) {
+        editModal.style.display = 'none';
+      }
+    }
+
+    async function submitEdit() {
+      const editInstructions = editPrompt.value.trim();
+      if (editInstructions && currentEditIndex !== -1) {
+        try {
+          const prevFrame = currentEditIndex > 0 ? frames[currentEditIndex - 1] : null;
+          const nextFrame = currentEditIndex < frames.length - 1 ? frames[currentEditIndex + 1] : null;
+
+          const response = await fetch('/api/edit-frame', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              theme: movieTheme,
+              currentFrame: frames[currentEditIndex],
+              prevFrame: prevFrame,
+              nextFrame: nextFrame,
+              editInstructions: editInstructions
+            }),
+          });
+
+          if (!response.ok) {
+            throw new Error('API request failed');
+          }
+
+          const data = await response.json();
+          const editedFrame = data.frame;
+
+          frames[currentEditIndex] = editedFrame;
+          movieContainer.innerHTML = '';
+          frames.forEach((frame, index) => {
+            addFrameToContainer(frame, index);
+          });
+
+          editModal.style.display = 'none';
+        } catch (error) {
+          console.error('Error editing frame:', error);
+          alert('Failed to edit frame. Please try again.');
+        }
+      }
+    }
+
+    // Initialize saved movies list
+    updateSavedMoviesList();
+  </script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body></html>
