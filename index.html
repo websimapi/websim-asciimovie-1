@@ -126,7 +126,7 @@
     #savedMovies {
       margin-top: 20px;
     }
-    #editModal {
+    #editModal, #settingsModal {
       display: none;
       position: fixed;
       z-index: 1;
@@ -144,6 +144,7 @@
       border: 1px solid #33ff33;
       width: 80%;
       max-width: 600px;
+      position: relative;
     }
     .close {
       color: #33ff33;
@@ -162,6 +163,109 @@
       height: 100px;
       margin-bottom: 10px;
     }
+    .settings-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 10px 0;
+    }
+    .loading-animation {
+      display: inline-block;
+      position: relative;
+      width: 80px;
+      height: 80px;
+    }
+    .loading-animation div {
+      position: absolute;
+      top: 33px;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #33ff33;
+      animation-timing-function: cubic-bezier(0, 1, 1, 0);
+    }
+    .loading-animation div:nth-child(1) {
+      left: 8px;
+      animation: loading1 0.6s infinite;
+    }
+    .loading-animation div:nth-child(2) {
+      left: 8px;
+      animation: loading2 0.6s infinite;
+    }
+    .loading-animation div:nth-child(3) {
+      left: 32px;
+      animation: loading2 0.6s infinite;
+    }
+    .loading-animation div:nth-child(4) {
+      left: 56px;
+      animation: loading3 0.6s infinite;
+    }
+    @keyframes loading1 {
+      0% { transform: scale(0); }
+      100% { transform: scale(1); }
+    }
+    @keyframes loading2 {
+      0% { transform: translate(0, 0); }
+      100% { transform: translate(24px, 0); }
+    }
+    @keyframes loading3 {
+      0% { transform: scale(1); }
+      100% { transform: scale(0); }
+    }
+    #generatingIndicator {
+      display: none;
+      text-align: center;
+      margin-top: 10px;
+    }
+    #frameHistory {
+      max-height: 150px;
+      overflow-y: auto;
+      border: 1px solid #33ff33;
+      padding: 10px;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+    .settings-group {
+      border: 1px solid #33ff33;
+      padding: 10px;
+      margin-bottom: 15px;
+      border-radius: 5px;
+    }
+    .settings-group h3 {
+      margin-top: 0;
+      border-bottom: 1px solid #33ff33;
+      padding-bottom: 5px;
+    }
+    .theme-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0;
+    }
+    .theme-tag {
+      background-color: #1e3e1e;
+      color: #33ff33;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    .theme-tag:hover {
+      background-color: #2a582a;
+    }
+    .progress-bar-container {
+      width: 100%;
+      background-color: #333;
+      border-radius: 5px;
+      margin: 5px 0;
+    }
+    .progress-bar {
+      height: 10px;
+      background-color: #33ff33;
+      border-radius: 5px;
+      width: 0%;
+      transition: width 0.5s;
+    }
   </style>
 </head>
 <body>
@@ -169,6 +273,7 @@
   <div id="movie-container"></div>
   <div id="controls">
     <input id="themeInput" type="text" placeholder="Enter movie theme">
+    <button id="settingsBtn">Settings</button>
     <button id="startBtn" onclick="startMovie()">Start Movie</button>
     <button id="generateBtn" onclick="generateFrame()" disabled>Generate Frame</button>
     <button id="playBtn" onclick="playMovie()" disabled>Play Movie</button>
@@ -179,18 +284,110 @@
     <span id="autoGenerateLabel">Auto Generate</span>
     <button id="saveBtn" onclick="saveMovie()" disabled>Save Movie</button>
   </div>
+  <div id="generatingIndicator">
+    <div class="loading-animation"><div></div><div></div><div></div><div></div></div>
+    <p>Generating frame...</p>
+    <div class="progress-bar-container">
+      <div id="progressBar" class="progress-bar"></div>
+    </div>
+  </div>
+  <div id="cooldown"></div>
   <div id="savedMovies">
     <select id="savedMovieSelect"></select>
     <button id="loadBtn" onclick="loadMovie()">Load Movie</button>
+    <button id="deleteBtn" onclick="deleteMovie()">Delete</button>
   </div>
-  <div id="cooldown"></div>
 
   <div id="editModal">
     <div class="modal-content">
-      <span class="close">&times;</span>
+      <span class="close" id="closeEditModal">&times;</span>
       <h2>Edit Frame</h2>
+      <div id="frameHistory"></div>
       <textarea id="editPrompt" placeholder="Enter your edit instructions"></textarea>
       <button onclick="submitEdit()">Submit Edit</button>
+    </div>
+  </div>
+
+  <div id="settingsModal">
+    <div class="modal-content">
+      <span class="close" id="closeSettingsModal">&times;</span>
+      <h2>ASCII Art Settings</h2>
+      
+      <div class="settings-group">
+        <h3>Theme Ideas</h3>
+        <div class="theme-tags">
+          <div class="theme-tag" onclick="applyTheme('Space exploration with astronauts and aliens')">Space Exploration</div>
+          <div class="theme-tag" onclick="applyTheme('Underwater adventure with sea creatures')">Underwater Adventure</div>
+          <div class="theme-tag" onclick="applyTheme('Medieval fantasy with dragons and knights')">Medieval Fantasy</div>
+          <div class="theme-tag" onclick="applyTheme('Cyberpunk city with robots and neon lights')">Cyberpunk City</div>
+          <div class="theme-tag" onclick="applyTheme('Post-apocalyptic wasteland survival')">Post-Apocalyptic</div>
+        </div>
+      </div>
+      
+      <div class="settings-group">
+        <h3>Frame Settings</h3>
+        <div class="settings-row">
+          <label for="frameWidth">Frame Width:</label>
+          <select id="frameWidth">
+            <option value="40">40 chars (Small)</option>
+            <option value="60" selected>60 chars (Medium)</option>
+            <option value="80">80 chars (Large)</option>
+            <option value="100">100 chars (X-Large)</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <label for="frameHeight">Frame Height:</label>
+          <select id="frameHeight">
+            <option value="15">15 lines (Small)</option>
+            <option value="20" selected>20 lines (Medium)</option>
+            <option value="30">30 lines (Large)</option>
+            <option value="40">40 lines (X-Large)</option>
+          </select>
+        </div>
+      </div>
+      
+      <div class="settings-group">
+        <h3>Style Options</h3>
+        <div class="settings-row">
+          <label for="charSet">Character Set:</label>
+          <select id="charSet">
+            <option value="basic">Basic (Simple ASCII)</option>
+            <option value="standard" selected>Standard (Full ASCII)</option>
+            <option value="extended">Extended (Unicode blocks)</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <label for="styleOption">Art Style:</label>
+          <select id="styleOption">
+            <option value="minimal">Minimal (Line Art)</option>
+            <option value="detailed" selected>Detailed (Grayscale)</option>
+            <option value="complex">Complex (Dense Characters)</option>
+          </select>
+        </div>
+      </div>
+      
+      <div class="settings-group">
+        <h3>Animation Settings</h3>
+        <div class="settings-row">
+          <label for="frameRate">Play Speed (FPS):</label>
+          <select id="frameRate">
+            <option value="4">Very Slow (4 FPS)</option>
+            <option value="8" selected>Normal (8 FPS)</option>
+            <option value="12">Fast (12 FPS)</option>
+            <option value="16">Very Fast (16 FPS)</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <label for="transitionType">Animation Style:</label>
+          <select id="transitionType">
+            <option value="smooth" selected>Smooth Transitions</option>
+            <option value="dramatic">Dramatic Changes</option>
+            <option value="subtle">Subtle Movement</option>
+          </select>
+        </div>
+      </div>
+      
+      <button onclick="saveSettings()">Save Settings</button>
     </div>
   </div>
 
@@ -207,24 +404,87 @@
     const saveBtn = document.getElementById('saveBtn');
     const savedMovieSelect = document.getElementById('savedMovieSelect');
     const editModal = document.getElementById('editModal');
-    const closeModal = document.getElementsByClassName('close')[0];
+    const settingsModal = document.getElementById('settingsModal');
+    const closeEditModal = document.getElementById('closeEditModal');
+    const closeSettingsModal = document.getElementById('closeSettingsModal');
     const editPrompt = document.getElementById('editPrompt');
+    const frameHistory = document.getElementById('frameHistory');
+    const settingsBtn = document.getElementById('settingsBtn');
+    const generatingIndicator = document.getElementById('generatingIndicator');
+    const progressBar = document.getElementById('progressBar');
     let frames = [];
     let isPlaying = false;
     let movieTheme = '';
     let autoGenerateInterval;
     let currentEditIndex = -1;
-
+    let storyContext = [];
+    let conversationHistory = [];
+    
+    // Default settings
+    let settings = {
+      frameWidth: 60,
+      frameHeight: 20,
+      charSet: "standard",
+      styleOption: "detailed",
+      frameRate: 8,
+      transitionType: "smooth"
+    };
+    
+    // Load settings from localStorage if available
+    const savedSettings = localStorage.getItem('asciiSettings');
+    if (savedSettings) {
+      settings = JSON.parse(savedSettings);
+      updateSettingsUI();
+    }
+    
+    function updateSettingsUI() {
+      document.getElementById('frameWidth').value = settings.frameWidth;
+      document.getElementById('frameHeight').value = settings.frameHeight;
+      document.getElementById('charSet').value = settings.charSet;
+      document.getElementById('styleOption').value = settings.styleOption;
+      document.getElementById('frameRate').value = settings.frameRate;
+      document.getElementById('transitionType').value = settings.transitionType;
+    }
+    
+    function saveSettings() {
+      settings.frameWidth = document.getElementById('frameWidth').value;
+      settings.frameHeight = document.getElementById('frameHeight').value;
+      settings.charSet = document.getElementById('charSet').value;
+      settings.styleOption = document.getElementById('styleOption').value;
+      settings.frameRate = document.getElementById('frameRate').value;
+      settings.transitionType = document.getElementById('transitionType').value;
+      
+      localStorage.setItem('asciiSettings', JSON.stringify(settings));
+      settingsModal.style.display = 'none';
+    }
+    
+    function applyTheme(theme) {
+      themeInput.value = theme;
+    }
+    
     function startMovie() {
       movieTheme = themeInput.value.trim();
       if (movieTheme) {
         themeInput.disabled = true;
         startBtn.disabled = true;
+        settingsBtn.disabled = true;
         generateBtn.disabled = false;
         autoGenerateToggle.disabled = false;
         saveBtn.disabled = false;
         movieContainer.innerHTML = '';
         frames = [];
+        storyContext = [];
+        conversationHistory = [];
+        
+        // Initialize story context
+        storyContext.push({
+          role: "system",
+          content: `You are an ASCII art movie generator. Create detailed ASCII art for a movie with theme: "${movieTheme}". 
+                    The ASCII art should be ${settings.frameWidth} characters wide and ${settings.frameHeight} lines tall.
+                    Use the ${settings.charSet} character set with a ${settings.styleOption} style.
+                    Create ${settings.transitionType} animations between frames.`
+        });
+        
         generateFrame();
       } else {
         alert('Please enter a movie theme');
@@ -240,28 +500,72 @@
       lastClickTime = now;
       generateBtn.disabled = true;
       updateCooldownDisplay();
+      generatingIndicator.style.display = 'block';
+      
+      // Start progress bar animation
+      progressBar.style.width = '0%';
+      let progress = 0;
+      const progressInterval = setInterval(() => {
+        progress += 2;
+        if (progress > 95) {
+          progress = 95; // Cap at 95% until we actually get the response
+        }
+        progressBar.style.width = progress + '%';
+      }, 300);
 
       try {
-        const response = await fetch('/api/next-frame', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            theme: movieTheme,
-            previousFrame: frames.length > 0 ? frames[frames.length - 1] : null,
-            instructions: "Create detailed ASCII art with subtle changes between each frame to make a good ASCII art movie. Ensure the art style is consistent and the animation is smooth."
-          }),
-        });
-
-        if (!response.ok) {
-          throw new Error('API request failed');
+        let promptContent = `Create the next frame for an ASCII art movie with theme: "${movieTheme}".
+                           The frame should be ${settings.frameWidth} characters wide and ${settings.frameHeight} lines tall.
+                           Use ${settings.charSet} character set with a ${settings.styleOption} style.
+                           Create ${settings.transitionType} animations between frames.`;
+        
+        if (frames.length > 0) {
+          promptContent += `\nPrevious frame:\n${frames[frames.length-1]}\n\n`;
+          
+          if (frames.length > 1) {
+            promptContent += `Story progression so far: Frame ${frames.length} of the "${movieTheme}" movie.`;
+          }
+        } else {
+          promptContent += `\nThis is the first frame of the "${movieTheme}" movie. Establish the setting and characters.`;
         }
-
-        const data = await response.json();
-        const newFrame = data.frame;
-
+        
+        // Using AI model via websim.chat.completions
+        const newMessage = {
+          role: "user",
+          content: promptContent
+        };
+        
+        conversationHistory.push(newMessage);
+        
+        // Create a more persistent story context by keeping important system messages
+        let messages = [...storyContext];
+        
+        // Add only the last 3 message exchanges to avoid token limits
+        messages = messages.concat(conversationHistory.slice(-6));
+        
+        const completion = await websim.chat.completions.create({
+          messages: messages
+        });
+        
+        const newFrame = extractASCIIArt(completion.content);
         frames.push(newFrame);
+        
+        // Add AI response to conversation history
+        conversationHistory.push(completion);
+        
+        // Add a summary of this frame to story context if it's a milestone frame
+        if (frames.length % 5 === 0) {
+          storyContext.push({
+            role: "system",
+            content: `At frame ${frames.length}, the "${movieTheme}" movie showed: ${summarizeFrame(newFrame)}`
+          });
+          
+          // Keep story context manageable
+          if (storyContext.length > 5) {
+            storyContext = storyContext.slice(0, 1).concat(storyContext.slice(-4));
+          }
+        }
+        
         addFrameToContainer(newFrame, frames.length - 1);
         
         if (frames.length > 1) {
@@ -270,7 +574,69 @@
       } catch (error) {
         console.error('Error generating frame:', error);
         alert('Failed to generate frame. Please try again.');
+      } finally {
+        clearInterval(progressInterval);
+        progressBar.style.width = '100%';
+        setTimeout(() => {
+          generatingIndicator.style.display = 'none';
+          progressBar.style.width = '0%';
+        }, 500);
       }
+    }
+    
+    function extractASCIIArt(content) {
+      // Try to extract ASCII art from the completion
+      const codeBlockRegex = /```(?:ascii)?\s*([\s\S]*?)```/;
+      const match = content.match(codeBlockRegex);
+      
+      if (match && match[1]) {
+        return match[1].trim();
+      }
+      
+      // If no code block, look for consistent indentation or line patterns
+      const lines = content.split('\n');
+      const artLines = [];
+      let inArtBlock = false;
+      let nonBlankLineCount = 0;
+      
+      for (const line of lines) {
+        // Check if this looks like ASCII art (has special characters or consistent spacing)
+        if (line.trim() && (line.includes('/') || line.includes('\\') || 
+            line.includes('|') || line.includes('_') || line.includes('-') ||
+            line.includes('+') || line.includes('*') || line.includes(':'))) {
+          if (!inArtBlock) {
+            inArtBlock = true;
+          }
+          artLines.push(line);
+          nonBlankLineCount++;
+        } else if (inArtBlock) {
+          // Allow some blank lines within the art
+          if (!line.trim() && nonBlankLineCount > 0 && nonBlankLineCount < settings.frameHeight) {
+            artLines.push(line);
+          } else {
+            nonBlankLineCount = 0;
+            // If we've found enough lines or hit text after the art, we're done
+            if (artLines.length >= settings.frameHeight / 2) {
+              break;
+            }
+            inArtBlock = false;
+            artLines.length = 0; // Reset if this wasn't actually art
+          }
+        }
+      }
+      
+      // If we found a substantial art block, return it
+      if (artLines.length >= settings.frameHeight / 2) {
+        return artLines.join('\n');
+      }
+      
+      // Fallback: just return the raw content with some cleanup
+      return content.replace(/^I'll create|^Here's|^Sure,|^Next frame/i, '').trim();
+    }
+    
+    function summarizeFrame(frame) {
+      // This would normally call an AI to summarize, but for simplicity we'll just take the first line
+      return frame.split('\n')[0] || "Scene continues";
     }
 
     function addFrameToContainer(frame, index) {
@@ -319,6 +685,9 @@
       frameElements.forEach(el => el.style.opacity = '0');
 
       let currentFrame = 0;
+      const frameRate = parseInt(settings.frameRate);
+      const frameTime = 1000 / frameRate;
+      
       const playInterval = setInterval(() => {
         if (currentFrame >= frames.length) {
           clearInterval(playInterval);
@@ -328,7 +697,7 @@
 
         movieContainer.innerHTML = `<pre class="frame">${frames[currentFrame]}</pre>`;
         currentFrame++;
-      }, 125); // Change frame every 125ms (8 frames per second)
+      }, frameTime);
     }
 
     function decollapse() {
@@ -368,7 +737,9 @@
         const movie = {
           name: movieName,
           theme: movieTheme,
-          frames: frames
+          frames: frames,
+          settings: settings,
+          timestamp: Date.now()
         };
         let savedMovies = JSON.parse(localStorage.getItem('savedMovies')) || [];
         savedMovies.push(movie);
@@ -385,9 +756,17 @@
         if (movie) {
           movieTheme = movie.theme;
           frames = movie.frames;
+          
+          // Load saved settings if available
+          if (movie.settings) {
+            settings = movie.settings;
+            updateSettingsUI();
+          }
+          
           themeInput.value = movieTheme;
           themeInput.disabled = true;
           startBtn.disabled = true;
+          settingsBtn.disabled = true;
           generateBtn.disabled = false;
           autoGenerateToggle.disabled = false;
           playBtn.disabled = false;
@@ -399,14 +778,28 @@
         }
       }
     }
+    
+    function deleteMovie() {
+      const selectedMovie = savedMovieSelect.value;
+      if (selectedMovie && confirm("Are you sure you want to delete this movie?")) {
+        let savedMovies = JSON.parse(localStorage.getItem('savedMovies')) || [];
+        savedMovies = savedMovies.filter(m => m.name !== selectedMovie);
+        localStorage.setItem('savedMovies', JSON.stringify(savedMovies));
+        updateSavedMoviesList();
+      }
+    }
 
     function updateSavedMoviesList() {
       const savedMovies = JSON.parse(localStorage.getItem('savedMovies')) || [];
       savedMovieSelect.innerHTML = '';
+      
+      // Sort by most recent first
+      savedMovies.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      
       savedMovies.forEach(movie => {
         const option = document.createElement('option');
         option.value = movie.name;
-        option.textContent = movie.name;
+        option.textContent = `${movie.name} (${movie.frames.length} frames)`;
         savedMovieSelect.appendChild(option);
       });
     }
@@ -415,47 +808,108 @@
       currentEditIndex = index;
       editModal.style.display = 'block';
       editPrompt.value = '';
+      
+      // Show context of surrounding frames
+      frameHistory.innerHTML = '';
+      
+      if (index > 0) {
+        const prevFrameContainer = document.createElement('div');
+        prevFrameContainer.innerHTML = `<strong>Previous Frame:</strong><pre style="font-size:8px;">${truncateFrame(frames[index-1])}</pre>`;
+        frameHistory.appendChild(prevFrameContainer);
+      }
+      
+      const currentFrameContainer = document.createElement('div');
+      currentFrameContainer.innerHTML = `<strong>Current Frame:</strong><pre style="font-size:8px;">${truncateFrame(frames[index])}</pre>`;
+      frameHistory.appendChild(currentFrameContainer);
+      
+      if (index < frames.length - 1) {
+        const nextFrameContainer = document.createElement('div');
+        nextFrameContainer.innerHTML = `<strong>Next Frame:</strong><pre style="font-size:8px;">${truncateFrame(frames[index+1])}</pre>`;
+        frameHistory.appendChild(nextFrameContainer);
+      }
+    }
+    
+    function truncateFrame(frame) {
+      const lines = frame.split('\n');
+      if (lines.length > 8) {
+        return lines.slice(0, 8).join('\n') + '\n...';
+      }
+      return frame;
     }
 
-    closeModal.onclick = function() {
+    closeEditModal.onclick = function() {
       editModal.style.display = 'none';
+    }
+    
+    settingsBtn.onclick = function() {
+      settingsModal.style.display = 'block';
+    }
+    
+    closeSettingsModal.onclick = function() {
+      settingsModal.style.display = 'none';
     }
 
     window.onclick = function(event) {
-      if (event.target == editModal) {
+      if (event.target === editModal) {
         editModal.style.display = 'none';
+      }
+      if (event.target === settingsModal) {
+        settingsModal.style.display = 'none';
       }
     }
 
     async function submitEdit() {
       const editInstructions = editPrompt.value.trim();
       if (editInstructions && currentEditIndex !== -1) {
+        generatingIndicator.style.display = 'block';
+        
         try {
           const prevFrame = currentEditIndex > 0 ? frames[currentEditIndex - 1] : null;
           const nextFrame = currentEditIndex < frames.length - 1 ? frames[currentEditIndex + 1] : null;
+          
+          let promptContent = `Edit this ASCII art frame according to these instructions: "${editInstructions}"
 
-          const response = await fetch('/api/edit-frame', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              theme: movieTheme,
-              currentFrame: frames[currentEditIndex],
-              prevFrame: prevFrame,
-              nextFrame: nextFrame,
-              editInstructions: editInstructions
-            }),
-          });
+Current frame to edit:
+${frames[currentEditIndex]}
 
-          if (!response.ok) {
-            throw new Error('API request failed');
+`;
+          if (prevFrame) {
+            promptContent += `Previous frame for context:
+${prevFrame}
+
+`;
           }
+          
+          if (nextFrame) {
+            promptContent += `Next frame for context:
+${nextFrame}
 
-          const data = await response.json();
-          const editedFrame = data.frame;
+`;
+          }
+          
+          promptContent += `Movie theme: "${movieTheme}"
+Frame dimensions: ${settings.frameWidth}x${settings.frameHeight}
+Character set: ${settings.charSet}
+Style: ${settings.styleOption}
 
+Provide only the edited ASCII art frame as your response. Maintain the overall style and dimensions.`;
+
+          const completion = await websim.chat.completions.create({
+            messages: [
+              {
+                role: "system",
+                content: "You are an ASCII art editor. You edit frames for ASCII art movies based on user instructions."
+              },
+              {
+                role: "user",
+                content: promptContent
+              }
+            ]
+          });
+          
+          const editedFrame = extractASCIIArt(completion.content);
           frames[currentEditIndex] = editedFrame;
+          
           movieContainer.innerHTML = '';
           frames.forEach((frame, index) => {
             addFrameToContainer(frame, index);
@@ -465,10 +919,12 @@
         } catch (error) {
           console.error('Error editing frame:', error);
           alert('Failed to edit frame. Please try again.');
+        } finally {
+          generatingIndicator.style.display = 'none';
         }
       }
     }
-
+    
     // Initialize saved movies list
     updateSavedMoviesList();
   </script>
